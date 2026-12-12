@@ -17,10 +17,16 @@ class FrameSampler(
     private val analyzer: FrameAnalyzer,
     private val reporter: StateReporter,
     private val controller: CaptureController,
-    private val profile: GameProfile
+    private val profile: GameProfile,
+    private val isKickoffTriggered: () -> Boolean = { false },
+    private val isFinalizeTriggered: () -> Boolean = { false },
+    private val onMatchStarted: () -> Unit = {},
+    private val onMatchEnded: () -> Unit = {}
 ) {
     private val inFlight = AtomicBoolean(false)
     private var samplerJob: Job? = null
+    private var matchStartedNotified = false
+    private var matchEndedNotified = false
 
     fun start() {
         if (samplerJob != null) return
@@ -37,6 +43,8 @@ class FrameSampler(
         samplerJob?.cancel()
         samplerJob = null
         inFlight.set(false)
+        matchStartedNotified = false
+        matchEndedNotified = false
         Timber.i("FrameSampler stopped")
     }
 
@@ -61,6 +69,13 @@ class FrameSampler(
 
             controller.updateAnalysis(analysis)
 
+            // Start MP4 recording only once the match has actually started
+            if (!matchStartedNotified && MatchLifecycleDetector.hasMatchStarted(analysis, isKickoffTriggered())) {
+                matchStartedNotified = true
+                Timber.i("Match start detected; triggering video recording")
+                onMatchStarted()
+            }
+
             // §10.5: Low confidence team name fallback trigger
             val manualA = controller.manualTeamA.value
             val manualB = controller.manualTeamB.value
@@ -79,6 +94,13 @@ class FrameSampler(
                 manualTeamA = controller.manualTeamA.value,
                 manualTeamB = controller.manualTeamB.value
             )
+
+            // Stop MP4 recording immediately at the end of the game
+            if (matchStartedNotified && !matchEndedNotified && MatchLifecycleDetector.hasMatchEnded(analysis, isFinalizeTriggered())) {
+                matchEndedNotified = true
+                Timber.i("Match end detected (%s); stopping video recording", analysis.layout)
+                onMatchEnded()
+            }
         } catch (e: Exception) {
             Timber.e(e, "Error during frame sampling cycle")
         } finally {
