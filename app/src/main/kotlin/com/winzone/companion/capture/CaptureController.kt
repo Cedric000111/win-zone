@@ -6,6 +6,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
+sealed class RecordingState {
+    object Idle : RecordingState()
+    object WaitingForMatch : RecordingState()
+    data class Recording(val startedAtMs: Long) : RecordingState()
+    object Uploading : RecordingState()
+    data class Uploaded(val storagePath: String) : RecordingState()
+    data class UploadFailed(val message: String) : RecordingState()
+}
+
 @Singleton
 class CaptureController @Inject constructor() {
 
@@ -30,14 +39,27 @@ class CaptureController @Inject constructor() {
     private val _isSamplerPaused = MutableStateFlow(false)
     val isSamplerPaused: StateFlow<Boolean> = _isSamplerPaused.asStateFlow()
 
+    private val _recordingState = MutableStateFlow<RecordingState>(RecordingState.Idle)
+    val recordingState: StateFlow<RecordingState> = _recordingState.asStateFlow()
+
     fun updateCapturing(active: Boolean, matchId: String? = null) {
         _isCapturing.value = active
         _currentMatchId.value = matchId
-        if (!active) {
+        if (active) {
+            _recordingState.value = RecordingState.WaitingForMatch
+        } else {
             _lastAnalysis.value = null
             _isFallbackDialogOpen.value = false
             _isSamplerPaused.value = false
+            val currentRec = _recordingState.value
+            if (currentRec is RecordingState.WaitingForMatch || currentRec is RecordingState.Recording) {
+                _recordingState.value = RecordingState.Idle
+            }
         }
+    }
+
+    fun updateRecordingState(state: RecordingState) {
+        _recordingState.value = state
     }
 
     fun updateAnalysis(analysis: FrameAnalysis) {
