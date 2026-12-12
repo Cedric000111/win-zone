@@ -64,7 +64,7 @@
     <string name="perm_notif_title">Allow notifications</string>
     <string name="perm_notif_body">Capture runs as a foreground service, which Android requires to show a notification. Without it, the app cannot capture your screen.</string>
     <string name="perm_capture_title">Allow screen capture</string>
-    <string name="perm_capture_body">WIN ZONE needs to see your screen to read the match. It does not record audio, and it does not upload your screen — only the parsed match state is sent.</string>
+    <string name="perm_capture_body">WIN ZONE reads match state every 2s and records match video once kickoff begins, then uploads it to the website when the match ends.</string>
     <string name="perm_battery_title">Keep capture alive</string>
     <string name="perm_battery_body">Some phones stop background apps aggressively. Allow WIN ZONE to run without battery restrictions to avoid interruptions.</string>
     <string name="btn_grant">Grant</string>
@@ -75,6 +75,11 @@
 
     <!-- Capture Screen Strings -->
     <string name="capture_active_header">Capturing — reporting every 2s</string>
+    <string name="capture_recording_waiting">Waiting for match kickoff to start recording…</string>
+    <string name="capture_recording_active">Recording match video (MP4)…</string>
+    <string name="capture_recording_uploading">Match ended — uploading video…</string>
+    <string name="capture_recording_uploaded">Match video uploaded to website</string>
+    <string name="capture_recording_failed">Video upload failed: %1$s</string>
     <string name="capture_layout">Layout: %1$s</string>
     <string name="capture_score">Score: %1$s - %2$s</string>
     <string name="capture_clock">Clock: %1$s</string>
@@ -84,7 +89,7 @@
     <string name="capture_agreement_final">Full-time agreement reached</string>
     <string name="btn_stop_capture">Stop Capture</string>
     <string name="dialog_stop_capture_title">Stop Screen Capture?</string>
-    <string name="dialog_stop_capture_body">Stopping capture will stop streaming match state to the backend.</string>
+    <string name="dialog_stop_capture_body">Stopping capture will stop streaming match state and finalize any active recording.</string>
     <string name="btn_confirm_stop">Stop</string>
     <string name="btn_cancel">Cancel</string>
     <string name="btn_submit">Submit</string>
@@ -99,7 +104,7 @@
     <string name="settings_title">Settings</string>
     <string name="settings_version">Version: %1$s (%2$s)</string>
     <string name="settings_profile">Game Profile: %1$s</string>
-    <string name="settings_open_logs">Open Logs</string>
+    <string name="settings_open_logs\">Open Logs</string>
     <string name="settings_diagnostics">Diagnostics</string>
     <string name="diag_title">Diagnostics</string>
     <string name="diag_device">Device: %1$s (API %2$s)</string>
