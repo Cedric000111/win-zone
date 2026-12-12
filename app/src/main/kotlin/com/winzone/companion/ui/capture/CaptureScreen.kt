@@ -13,9 +13,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.StopCircle
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -39,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.winzone.companion.R
+import com.winzone.companion.capture.RecordingState
 import com.winzone.companion.ui.fallback.TeamNameFallbackDialog
 import com.winzone.companion.ui.theme.DarkBackground
 import com.winzone.companion.ui.theme.DarkCard
@@ -62,6 +68,7 @@ fun CaptureScreen(
     val isFallbackOpen by viewModel.isFallbackDialogOpen.collectAsState()
     val isKickoffTriggered by viewModel.isKickoffTriggered.collectAsState()
     val isFinalizeTriggered by viewModel.isFinalizeTriggered.collectAsState()
+    val recordingState by viewModel.recordingState.collectAsState()
 
     var showStopConfirmDialog by remember { mutableStateOf(false) }
 
@@ -99,6 +106,67 @@ fun CaptureScreen(
                     modifier = Modifier.padding(start = 12.dp)
                 )
             }
+
+            // Video Recording Status Card
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = DarkSurface)
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val (recText, recColor, recIcon) = when (val state = recordingState) {
+                        is RecordingState.WaitingForMatch -> Triple(
+                            stringResource(R.string.capture_recording_waiting),
+                            StatusWarning,
+                            Icons.Default.Videocam
+                        )
+                        is RecordingState.Recording -> Triple(
+                            stringResource(R.string.capture_recording_active),
+                            StatusError,
+                            Icons.Default.FiberManualRecord
+                        )
+                        is RecordingState.Uploading -> Triple(
+                            stringResource(R.string.capture_recording_uploading),
+                            StatusWarning,
+                            Icons.Default.CloudUpload
+                        )
+                        is RecordingState.Uploaded -> Triple(
+                            stringResource(R.string.capture_recording_uploaded),
+                            PrimaryEmerald,
+                            Icons.Default.CloudDone
+                        )
+                        is RecordingState.UploadFailed -> Triple(
+                            stringResource(R.string.capture_recording_failed, state.message),
+                            StatusError,
+                            Icons.Default.ErrorOutline
+                        )
+                        RecordingState.Idle -> Triple(
+                            stringResource(R.string.capture_recording_waiting),
+                            TextSecondary,
+                            Icons.Default.Videocam
+                        )
+                    }
+
+                    Icon(
+                        imageVector = recIcon,
+                        contentDescription = null,
+                        tint = recColor,
+                        modifier = Modifier.size(24.dp)
+                    )
+
+                    Text(
+                        text = recText,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = recColor,
+                        modifier = Modifier.padding(start = 12.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Agreement Status Card
             Card(
@@ -156,11 +224,6 @@ fun CaptureScreen(
                     val analysis = lastAnalysis
 
                     val layoutStr = analysis?.layout?.name ?: "INITIALIZING"
-                    val scoreStr = if (analysis?.scoreA != null && analysis.scoreB != null) {
-                        "${analysis.scoreA} - ${analysis.scoreB}"
-                    } else {
-                        "-- : --"
-                    }
                     val teamAStr = analysis?.teamA ?: "Team A"
                     val teamBStr = analysis?.teamB ?: "Team B"
                     val clockStr = Time.formatClockSeconds(analysis?.clockSeconds)
