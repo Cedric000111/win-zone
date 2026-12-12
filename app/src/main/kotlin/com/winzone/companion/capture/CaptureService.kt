@@ -25,6 +25,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -37,11 +39,14 @@ class CaptureService : Service() {
     @Inject lateinit var frameAnalyzer: FrameAnalyzer
     @Inject lateinit var captureController: CaptureController
     @Inject lateinit var authRepository: AuthRepository
+    @Inject lateinit var videoUploadManager: VideoUploadManager
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var wakeLock: PowerManager.WakeLock? = null
     private var projectionSession: MediaProjectionSession? = null
     private var frameSampler: FrameSampler? = null
+    private var activeMatchId: String = ""
+    private val recordingFinalized = AtomicBoolean(false)
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -69,6 +74,9 @@ class CaptureService : Service() {
             return START_NOT_STICKY
         }
 
+        activeMatchId = matchId
+        recordingFinalized.set(false)
+
         startCaptureForeground(matchId)
         acquireWakeLock()
 
@@ -95,7 +103,11 @@ class CaptureService : Service() {
             analyzer = frameAnalyzer,
             reporter = reporter,
             controller = captureController,
-            profile = DefaultGameProfile.instance
+            profile = DefaultGameProfile.instance,
+            isKickoffTriggered = { agreementGate.isKickoffTriggered.value },
+            isFinalizeTriggered = { agreementGate.isFinalizeTriggered.value },
+            onMatchStarted = { startMatchVideoRecording(matchId) },
+            onMatchEnded = { stopAndUploadRecordingIfNeeded() }
         )
         frameSampler?.start()
 
@@ -103,6 +115,33 @@ class CaptureService : Service() {
         captureController.updateCapturing(true, matchId)
 
         return START_NOT_STICKY
+    }
+
+    private fun startMatchVideoRecording(matchId: String) {
+        val session = projectionSession ?: return
+        if (session.isRecordingVideo || recordingFinalized.get()) return
+
+        val dir = File(filesDir, "recordings").apply { mkdirs() }
+        val outputFile = File(dir, "match_${matchId}_${System.currentTimeMillis()}.mp4")
+        val started = session.startVideoRecording(outputFile)
+        if (started) {
+            captureController.updateRecordingState(RecordingState.Recording(System.currentTimeMillis()))
+        }
+    }
+
+    private fun stopAndUploadRecordingIfNeeded() {
+        val session = projectionSession ?: return
+        if (!session.isRecordingVideo) return
+        if (!recordingFinalized.compareAndSet(false, true)) return
+
+        val recorded = session.stopVideoRecording()
+        if (recorded != null && activeMatchId.isNotEmpty()) {
+            videoUploadManager.uploadMatchVideo(
+                matchId = activeMatchId,
+                file = recorded.file,
+                durationMs = recorded.durationMs
+            )
+        }
     }
 
     private fun startCaptureForeground(matchId: String) {
@@ -162,6 +201,8 @@ class CaptureService : Service() {
 
         frameSampler?.stop()
         frameSampler = null
+
+        stopAndUploadRecordingIfNeeded()
 
         projectionSession?.release()
         projectionSession = null
