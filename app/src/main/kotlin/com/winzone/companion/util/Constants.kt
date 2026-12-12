@@ -48,4 +48,9 @@ object Constants {
     const val EXTRA_MY_SIDE = "extra_my_side"
 
     const val UPDATE_VERSION_URL = "https://winzone.example/app/version.json"
+
+    const val MATCH_VIDEOS_BUCKET = "match-videos"
+    const val VIDEO_BIT_RATE = 2_500_000
+    const val VIDEO_FRAME_RATE = 30
+    const val VIDEO_MAX_EDGE = 1280
 }
